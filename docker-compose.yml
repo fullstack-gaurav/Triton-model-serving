@@ -1,0 +1,27 @@
+services:
+  triton:
+    image: nvcr.io/nvidia/tritonserver:24.12-py3
+    command: tritonserver --model-repository=/models --strict-model-config=false
+    volumes:
+      - ./triton-model-repo:/models
+    ports:
+      - "8000:8000"   # HTTP
+      - "8001:8001"   # gRPC
+      - "8002:8002"   # metrics
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/v2/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  fastapi-gateway:
+    build: ./fastapi-gateway
+    environment:
+      TRITON_URL: triton:8000
+      TRITON_MODEL_NAME: dummy_classifier
+    ports:
+      - "8080:8080"
+    depends_on:
+      triton:
+        condition: service_healthy
